@@ -1,0 +1,9 @@
+{
+	"name": "ror-uebungsplayer-tools",
+	"private": true,
+	"type": "module",
+	"description": "Hilfsskript, um die Tunes aus dem offiziellen RoR Player zu übernehmen",
+	"dependencies": {
+		"esbuild": "^0.25.0"
+	}
+}
