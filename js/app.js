@@ -35,8 +35,9 @@ const settings = Object.assign({
 	myInstr: "", muteMine: false, onlyMine: false, mineTop: false,
 	bars: "auto", zoom: 1, follow: true, flash: false, offset: 0, wake: true,
 	countIn: false, metronome: false, loopAll: false, master: 1,
-	vol: Object.fromEntries(INSTRUMENTS.map((i) => [i, 1])), mute: []
+	vol: Object.fromEntries(INSTRUMENTS.map((i) => [i, 1])), mute: [], solo: []
 }, store.get("settings", {}));
+if (!Array.isArray(settings.solo)) settings.solo = [];
 const saveSettings = () => store.set("settings", settings);
 let favorites = new Set(store.get("favorites", []));
 const tempos = store.get("tempos", {});
@@ -494,8 +495,13 @@ function setTempo(bpm, remember = true) {
 function applyMixer() {
 	const def = data?.volumes || {};
 	for (const i of INSTRUMENTS) engine.instrumentVolume[i] = (def[i] ?? 1) * (settings.vol[i] ?? 1);
-	engine.muted = new Set(settings.mute);
-	if (settings.muteMine && settings.myInstr) engine.muted.add(settings.myInstr);
+	if (settings.solo.length) {
+		// Solo: alle anderen Instrumente stumm (Solo hat Vorrang vor M und „mein Instrument stumm“)
+		engine.muted = new Set(INSTRUMENTS.filter((i) => !settings.solo.includes(i)));
+	} else {
+		engine.muted = new Set(settings.mute);
+		if (settings.muteMine && settings.myInstr) engine.muted.add(settings.myInstr);
+	}
 	engine.setMasterVolume(settings.master);
 }
 
@@ -548,6 +554,16 @@ function buildSettings() {
 
 	const mixer = $("#mixer");
 	mixer.innerHTML = "";
+	const updateMixerState = () => {
+		for (const row of mixer.querySelectorAll("[data-instr]")) {
+			const i = row.dataset.instr;
+			row.querySelector(".mute").setAttribute("aria-pressed", String(settings.mute.includes(i)));
+			row.querySelector(".solo").setAttribute("aria-pressed", String(settings.solo.includes(i)));
+			// durch Solo stummgeschaltet: Regler ausgegraut
+			row.classList.toggle("silenced", settings.solo.length > 0 && !settings.solo.includes(i));
+		}
+		saveSettings(); applyMixer();
+	};
 	for (const i of INSTRUMENTS) {
 		const name = document.createElement("span");
 		name.textContent = NAMES[i];
@@ -557,14 +573,30 @@ function buildSettings() {
 		range.oninput = () => { settings.vol[i] = Number(range.value); saveSettings(); applyMixer(); };
 		const m = document.createElement("button");
 		m.className = "mute"; m.textContent = "M"; m.title = "Stumm";
-		m.setAttribute("aria-pressed", String(settings.mute.includes(i)));
+		m.setAttribute("aria-label", NAMES[i] + " stumm");
 		m.onclick = () => {
 			settings.mute = settings.mute.includes(i) ? settings.mute.filter((x) => x !== i) : [...settings.mute, i];
-			m.setAttribute("aria-pressed", String(settings.mute.includes(i)));
-			saveSettings(); applyMixer();
+			updateMixerState();
 		};
-		mixer.append(name, range, m);
+		const so = document.createElement("button");
+		so.className = "solo"; so.textContent = "S"; so.title = "Solo: alle anderen Instrumente stumm";
+		so.setAttribute("aria-label", NAMES[i] + " solo");
+		so.onclick = () => {
+			settings.solo = settings.solo.includes(i) ? settings.solo.filter((x) => x !== i) : [...settings.solo, i];
+			updateMixerState();
+		};
+		const row = document.createElement("div");
+		row.className = "mixer-row";
+		row.dataset.instr = i;
+		row.append(name, range, m, so);
+		mixer.append(row);
 	}
+	const reset = document.createElement("button");
+	reset.className = "link mixer-reset";
+	reset.textContent = "Solo/Stumm zurücksetzen";
+	reset.onclick = () => { settings.solo = []; settings.mute = []; updateMixerState(); };
+	mixer.append(reset);
+	updateMixerState();
 
 	const tog = (id, key, after) => {
 		const b = $(id);
