@@ -29,28 +29,6 @@ und aufs Mitspielen ausgelegt.
 
 Tastatur: `Leertaste` Start/Stopp · `↑`/`↓` Tempo · `←`/`→` Pattern wechseln.
 
-## Einrichten auf GitHub (einmalig, ca. 5 Minuten)
-
-1. Auf GitHub ein neues Repository anlegen, z. B. `ror-uebungsplayer`. Öffentlich ist
-   nötig, damit GitHub Pages im kostenlosen Tarif funktioniert.
-2. Den Inhalt dieses Ordners hochladen, entweder im Browser per
-   *Add file → Upload files* oder per Git:
-   ```bash
-   git init && git add . && git commit -m "RoR Übungsplayer"
-   git branch -M main
-   git remote add origin https://github.com/DEIN-NAME/ror-uebungsplayer.git
-   git push -u origin main
-   ```
-   Achtung beim Hochladen im Browser: Der Ordner `.github` ist versteckt. Er muss
-   mit hoch, sonst gibt es keine automatische Aktualisierung (siehe unten).
-3. Im Repository unter **Settings → Pages** bei *Source* **GitHub Actions** auswählen.
-4. Unter **Actions** den Workflow „Tunes aktualisieren & veröffentlichen“ starten oder auf
-   den ersten Lauf warten. Danach ist die Seite erreichbar unter
-   `https://DEIN-NAME.github.io/ror-uebungsplayer/`.
-
-Ohne Actions geht es auch: Unter *Settings → Pages* „Deploy from a branch“ (`main`, `/root`)
-wählen. Die Tunes sind schon im Repository enthalten.
-
 ### Als App aufs Handy
 
 Die Seite im Browser öffnen, dann *Zum Startbildschirm hinzufügen*. Auf dem iPhone geht das
