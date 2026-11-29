@@ -26,8 +26,74 @@ und aufs Mitspielen ausgelegt.
 - Anzeige-Verzögerung für Bluetooth-Boxen einstellbar.
 - Der Bildschirm bleibt beim Abspielen an.
 - Funktioniert nach dem ersten Öffnen auch **offline**.
+- **Repertoire der Gruppe:** Tunes und einzelne Breaks auswählen, nur diese anzeigen und
+  die Auswahl als Datei weitergeben.
+- **Eigene Tunes** erstellen, offizielle Tunes als Kopie abwandeln und Tunes als Datei
+  austauschen.
 
 Tastatur: `Leertaste` Start/Stopp · `↑`/`↓` Tempo · `←`/`→` Pattern wechseln.
+
+## Repertoire einer Gruppe
+
+In der Tune-Liste auf **„Repertoire der Gruppe festlegen …“** tippen. Ein Haken beim Tune
+nimmt alle Patterns mit, auch solche, die später im offiziellen Player dazukommen. Über
+**▸** wählst du einzelne Breaks aus. Das geht auch bei „General Breaks“, „Special Breaks“ und
+„Shouting Breaks“.
+
+Ist der Filter aktiv, zeigt die Tune-Liste nur das Repertoire. Bei den Patterns eines Tunes
+erscheinen nur die gewählten Breaks. Über „+N weitere“ blendest du die übrigen kurz ein.
+
+Mit **„Als Datei exportieren“** entsteht eine `….repertoire.json`. Die anderen in der Gruppe
+lesen sie über **„Datei einlesen“** ein. Beispiel:
+
+```json
+{
+	"format": "ror-uebungsplayer-repertoire",
+	"version": 1,
+	"name": "Samba Beispielstadt",
+	"tunes": {
+		"Angela Davis": "*",
+		"General Breaks": ["Karla Break", "Clave"]
+	}
+}
+```
+
+`"*"` heißt: alle Patterns des Tunes.
+
+## Eigene Tunes und Austauschdateien
+
+- **Neuer Tune:** in der Tune-Liste auf „+ Neuer Tune“. Patterns anlegen, Takte, Raster und
+  Auftakt einstellen und Schläge durch Tippen setzen. Über der Tabelle wählst du für jedes
+  Instrument, welcher Schlag gesetzt wird. „Probehören“ spielt das Pattern in Schleife ab,
+  Änderungen sind sofort zu hören.
+- **Offiziellen Tune abwandeln:** Menü **⋯** oben rechts → „Als eigenen Tune bearbeiten
+  (Kopie)“.
+- **Exportieren:** Menü **⋯** → „Als Datei exportieren“ (aktueller Tune) oder in der
+  Tune-Liste „Eigene exportieren“ (alle eigenen Tunes). Es entsteht eine `….tunes.json`.
+- **Einlesen:** in der Tune-Liste „Tunes einlesen“. Hat ein eingelesener Tune denselben Namen
+  wie ein offizieller, wird er als „(eigene)“ angelegt.
+
+Eigene Tunes und das Repertoire werden nur im Browser gespeichert (localStorage). Wer
+Browserdaten löscht oder das Gerät wechselt, braucht die exportierten Dateien. Das Format
+der Tune-Datei entspricht `data/tunes.json`:
+
+```json
+{
+	"format": "ror-uebungsplayer-tunes",
+	"version": 1,
+	"tunes": {
+		"Mein Tune": {
+			"speed": 110,
+			"patterns": {
+				"Tune": { "time": 4, "length": 4, "loop": true, "notes": { "ls": "X       X   X", "sn": "....X......." } }
+			}
+		}
+	}
+}
+```
+
+`time` = Schläge pro Viertel (4 = Sechzehntel, 3 = Triolen), `length` = Anzahl Viertel,
+`notes` = ein Zeichen pro Schlag und Instrument (`ls`, `ms`, `hs`, `re`, `sn`, `ta`, `ag`, `sh`, `ot`).
 
 ### Als App aufs Handy
 
@@ -38,7 +104,7 @@ in Safari über das Teilen-Symbol. **iPhone:** Für den Ton muss der Lautlos-Sch
 
 Der Workflow in `.github/workflows/deploy.yml` läuft bei jedem Push und jeden Montag.
 Er holt den aktuellen Stand des offiziellen RoR Players und erzeugt daraus
-`data/tunes.json` und `audio/` neu. Gibt es Änderungen, committet er sie und
+`data/tunes.json` und `audio/` neu. Gibt es inhaltliche Änderungen, committet er sie und
 veröffentlicht die Seite neu. Neue Tunes erscheinen so ohne dein Zutun.
 
 Von Hand geht es so (Node.js 20 oder neuer):
@@ -60,6 +126,9 @@ Daten nicht lädt.
 | `index.html`, `css/app.css` | Oberfläche |
 | `js/engine.js` | Audio-Engine: Sample-Wiedergabe, präzises Timing, Break-Warteschlange |
 | `js/app.js` | Notenanzeige, Tune-Liste, Einstellungen |
+| `js/library.js` | Speicherung eigener Tunes und des Repertoires, Datei-Import/-Export |
+| `js/editor.js` | Tune-Editor |
+| `js/repertoire.js` | Repertoire-Auswahl |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und App-Installation |
 | `data/tunes.json` | alle Tunes und Breaks (automatisch erzeugt) |
 | `audio/` | Instrument-Samples (automatisch kopiert) |
