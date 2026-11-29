@@ -175,8 +175,17 @@ const data = {
 	tunes: result
 };
 
+// Zeitstempel und Quelle nur ändern, wenn sich die Tunes wirklich geändert haben.
+// Sonst entstünde bei jedem Workflow-Lauf ein überflüssiger Commit.
+const outFile = path.join(outDir, "data/tunes.json");
+try {
+	const old = JSON.parse(fs.readFileSync(outFile, "utf8"));
+	const strip = ({ generated, source, ...rest }) => JSON.stringify(rest);
+	if (strip(old) === strip(data)) { data.generated = old.generated; data.source = old.source; }
+} catch { /* noch keine Datei */ }
+
 fs.mkdirSync(path.join(outDir, "data"), { recursive: true });
-fs.writeFileSync(path.join(outDir, "data/tunes.json"), JSON.stringify(data));
+fs.writeFileSync(outFile, JSON.stringify(data));
 
 // Audio-Samples kopieren
 const audioSrc = path.join(rorDir, "assets/audio");

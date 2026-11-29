@@ -1,4 +1,11 @@
 import { Engine, INSTRUMENTS, preparePattern } from "./engine.js";
+import {
+	ALL, loadCustomTunes, saveCustomTunes, tunesFile, parseTunesFile,
+	loadRepertoire, saveRepertoire, repHasTune, repHasPattern, repIsEmpty,
+	downloadJSON, pickTextFile, safeFilename
+} from "./library.js";
+import { openEditor } from "./editor.js";
+import { openRepertoire } from "./repertoire.js";
 
 const NAMES = {
 	ls: "Tiefe Surdo", ms: "Mittlere Surdo", hs: "Hohe Surdo", re: "Repi", sn: "Snare",
@@ -7,7 +14,7 @@ const NAMES = {
 const SHORT = { ls: "Tief", ms: "Mittel", hs: "Hoch", re: "Repi", sn: "Snare", ta: "Tambo", ag: "Agogô", sh: "Shaker", ot: "Ruf" };
 const COLORS = { ls: "#3a5ba0", ms: "#4f7bd0", hs: "#7aa2ef", re: "#d6261c", sn: "#e08a00", ta: "#2e9d57", ag: "#a35bd6", sh: "#8a8a8a", ot: "#c2185b" };
 const CATS = {
-	common: "Häufig", new: "Neu", easy: "Einfach", medium: "Mittel", tricky: "Schwer",
+	own: "Eigene", common: "Häufig", new: "Neu", easy: "Einfach", medium: "Mittel", tricky: "Schwer",
 	onesurdo: "Eine Surdo", uncommon: "Selten", proposed: "Vorgeschlagen", western: "Westlich",
 	"cultural-appropriation": "Kulturelle Aneignung"
 };
@@ -46,6 +53,10 @@ let lastBeat = -1;
 let userScrollAt = 0;
 let category = "";
 let wakeLock = null;
+let official = {};         // Tunes aus tunes.json
+let custom = loadCustomTunes(); // eigene Tunes (localStorage)
+let rep = loadRepertoire();     // Repertoire-Filter
+let showAllPatterns = false;    // Repertoire-Filter für diesen Tune kurz aufheben
 
 // ---------- Daten laden ----------
 async function load() {
@@ -56,9 +67,10 @@ async function load() {
 		$("#notation").innerHTML = `<p class="empty">Die Tune-Daten konnten nicht geladen werden.<br><small>${e}</small></p>`;
 		return;
 	}
-	const d = new Date(data.generated);
-	$("#data-info").innerHTML = `${Object.keys(data.tunes).length} Tunes · Stand ${d.toLocaleDateString("de-DE")} · <a href="${data.source}" target="_blank" rel="noopener">Quelle</a>`;
+	official = data.tunes;
+	mergeCustom();
 	buildCats();
+	renderRepBar();
 	buildList();
 	buildSettings();
 	const fromHash = parseHash();
@@ -67,6 +79,19 @@ async function load() {
 	openTune(start.tune, start.pattern);
 	engine.init().catch(console.error);
 }
+
+/** Eigene Tunes zu den offiziellen dazunehmen. */
+function mergeCustom() {
+	const tunes = { ...official };
+	for (const [n, t] of Object.entries(custom)) tunes[n] = { ...t, categories: ["own"], custom: true };
+	data.tunes = tunes;
+	getPattern.cache = new Map();
+	const d = new Date(data.generated);
+	const own = Object.keys(custom).length;
+	$("#data-info").innerHTML = `${Object.keys(official).length} Tunes${own ? ` + ${own} eigene` : ""} · Stand ${d.toLocaleDateString("de-DE")} · <a href="${esc(data.source)}" target="_blank" rel="noopener">Quelle</a>`;
+	$("#btn-export-own").hidden = !own;
+}
+const isCustom = (n) => !!custom[n];
 
 function tuneLabel(name) { return data.tunes[name]?.displayName || name; }
 
@@ -103,6 +128,7 @@ function buildList() {
 	const names = sortedTunes().filter((n) => {
 		const t = data.tunes[n];
 		if (q && !(n + " " + tuneLabel(n)).toLowerCase().includes(q)) return false;
+		if (rep.active && !repIsEmpty(rep) && !repHasTune(rep, n)) return false;
 		if (category === "fav") return favorites.has(n);
 		if (category && !(t.categories || []).includes(category)) return false;
 		return true;
@@ -121,7 +147,7 @@ function buildList() {
 	const sep = (t) => { const li = document.createElement("li"); li.className = "sep"; li.textContent = t; ul.append(li); };
 	if (favs.length) { sep("Favoriten"); favs.forEach(add); sep("Alle Tunes"); }
 	names.forEach(add);
-	if (!names.length) ul.innerHTML = `<li class="sep">Nichts gefunden</li>`;
+	if (!names.length) ul.innerHTML = `<li class="sep">Nichts gefunden${rep.active && !repIsEmpty(rep) ? " – der Repertoire-Filter ist aktiv" : ""}</li>`;
 }
 
 // ---------- Tune öffnen ----------
@@ -129,17 +155,25 @@ function openTune(name, patternName) {
 	const tune = data.tunes[name];
 	if (!tune) return;
 	if (engine.playing && name !== tuneName) engine.stop();
+	if (name !== tuneName) showAllPatterns = false;
 	tuneName = name;
 	$("#tune-title").textContent = tuneLabel(name);
 	document.title = tuneLabel(name) + " – RoR Übungsplayer";
-	const pats = Object.keys(tune.patterns);
-	const pName = patternName && tune.patterns[patternName] ? patternName : (tune.patterns.Tune ? "Tune" : pats[0]);
+	const pats = Object.keys(tune.patterns).filter((p) => patternVisible(name, p));
+	const pName = patternName && tune.patterns[patternName] ? patternName
+		: (pats.includes("Tune") ? "Tune" : pats[0] || Object.keys(tune.patterns)[0]);
 	const bpm = tempos[name] || tune.speed || data.defaultSpeed || 100;
 	setTempo(bpm, false);
 	$("#btn-fav").setAttribute("aria-pressed", String(favorites.has(name)));
 	renderInfo(tune);
 	selectPattern(pName);
 	buildList();
+}
+
+/** Pattern im Repertoire? (Tunes außerhalb des Repertoires zeigen alles.) */
+function patternVisible(tName, pName) {
+	if (!rep.active || showAllPatterns || rep.tunes[tName] === undefined || rep.tunes[tName] === ALL) return true;
+	return repHasPattern(rep, tName, pName);
 }
 
 function getPattern(tName, pName) {
@@ -167,8 +201,10 @@ function renderChips() {
 	const pos = engine.playing ? engine.position(settings.offset / 1000) : null;
 	const playingId = pos?.pattern?.id;
 	const queuedId = engine.queue[0]?.id;
+	let hidden = 0;
 	for (const pName of Object.keys(tune.patterns)) {
 		const p = getPattern(tuneName, pName);
+		if (!patternVisible(tuneName, pName) && selected?.id !== p.id && playingId !== p.id) { hidden++; continue; }
 		const b = document.createElement("button");
 		b.className = "chip";
 		b.dataset.id = p.id;
@@ -177,6 +213,14 @@ function renderChips() {
 		if (playingId === p.id) b.classList.add("playing");
 		if (queuedId === p.id) b.classList.add("queued");
 		b.onclick = () => onChip(p);
+		bar.append(b);
+	}
+	if (hidden || (showAllPatterns && rep.active && Array.isArray(rep.tunes[tuneName]))) {
+		const b = document.createElement("button");
+		b.className = "chip ghost";
+		b.textContent = showAllPatterns ? "nur Repertoire" : `+${hidden} weitere`;
+		b.title = showAllPatterns ? "Nur die Patterns aus dem Repertoire zeigen" : "Patterns zeigen, die nicht im Repertoire sind";
+		b.onclick = () => { showAllPatterns = !showAllPatterns; renderChips(); };
 		bar.append(b);
 	}
 	if (tune.exampleSong?.length) {
@@ -550,6 +594,155 @@ function closeDrawers() {
 	$("#scrim").hidden = true;
 }
 
+// ---------- Repertoire ----------
+function renderRepBar() {
+	const el = $("#rep-bar");
+	if (repIsEmpty(rep)) {
+		el.innerHTML = `<button type="button" class="rep-setup" id="rep-open">Repertoire der Gruppe festlegen …</button>`;
+	} else {
+		el.innerHTML = `<label class="check"><input type="checkbox" id="rep-toggle"${rep.active ? " checked" : ""}>
+			<span>Nur Repertoire${rep.name ? ` <b>${esc(rep.name)}</b>` : ""}</span></label>
+			<button type="button" class="link" id="rep-open">Bearbeiten</button>`;
+		$("#rep-toggle").onchange = (e) => { rep.active = e.target.checked; saveRepertoire(rep); afterRepChange(); };
+	}
+	$("#rep-open").onclick = openRep;
+}
+function afterRepChange() { buildList(); renderChips(); }
+function openRep() {
+	openRepertoire({
+		rep,
+		tuneNames: sortedTunes(),
+		label: tuneLabel,
+		patternsOf: (n) => Object.entries(data.tunes[n].patterns).map(([k, p]) => ({ name: k, label: p.displayName || k })),
+		onChange: (r) => { saveRepertoire(r); renderRepBar(); afterRepChange(); }
+	});
+}
+
+// ---------- Eigene Tunes & Austauschdateien ----------
+const UI = { names: NAMES, short: SHORT, colors: COLORS, get strokes() { return data.strokes || {}; } };
+
+/** Tune ohne interne Felder, so wie er in einer Datei steht. */
+function plainTune(n) {
+	const { custom: _c, categories, ...t } = data.tunes[n];
+	return isCustom(n) ? t : { categories, ...t };
+}
+
+function uniqueName(base) {
+	let n = base, i = 2;
+	while (data.tunes[n]) n = `${base} ${i++}`;
+	return n;
+}
+
+function persistCustom() {
+	saveCustomTunes(custom);
+	mergeCustom();
+	buildCats();
+}
+
+function addToRepertoire(n) {
+	if (rep.active && !repIsEmpty(rep) && !repHasTune(rep, n)) { rep.tunes[n] = ALL; saveRepertoire(rep); }
+}
+
+function editTune(n, { copy = false } = {}) {
+	const isNew = n == null;
+	const oldName = isNew || copy ? null : n;
+	openEditor({
+		name: isNew ? "" : copy ? uniqueName(`${tuneLabel(n)} (eigene Version)`) : n,
+		tune: isNew ? null : structuredClone(data.tunes[n]),
+		ui: UI,
+		engine,
+		validateName: (name) => {
+			if (!name) return "Bitte einen Namen für den Tune eingeben.";
+			if (official[name]) return `Es gibt schon einen offiziellen Tune „${name}“. Bitte einen anderen Namen wählen.`;
+			if (custom[name] && name !== oldName) return `Es gibt schon einen eigenen Tune „${name}“.`;
+			return null;
+		},
+		onSave: (name, tune) => {
+			if (oldName && oldName !== name) {
+				delete custom[oldName];
+				if (rep.tunes[oldName] !== undefined) { rep.tunes[name] = rep.tunes[oldName]; delete rep.tunes[oldName]; }
+				if (favorites.delete(oldName)) favorites.add(name);
+				store.set("favorites", [...favorites]);
+			}
+			custom[name] = tune;
+			addToRepertoire(name);
+			saveRepertoire(rep);
+			persistCustom();
+			openTune(name, selected?.tuneName === name ? selected.patternName : undefined);
+		}
+	});
+}
+
+function deleteTune(n) {
+	if (!isCustom(n) || !confirm(`Eigenen Tune „${tuneLabel(n)}“ löschen? Das lässt sich nicht rückgängig machen.`)) return;
+	if (engine.playing) engine.stop();
+	delete custom[n];
+	if (rep.tunes[n] !== undefined) { delete rep.tunes[n]; saveRepertoire(rep); }
+	favorites.delete(n);
+	store.set("favorites", [...favorites]);
+	persistCustom();
+	renderRepBar();
+	openTune(data.tuneOfTheYear && data.tunes[data.tuneOfTheYear] ? data.tuneOfTheYear : sortedTunes()[0]);
+}
+
+function exportTunes(names, filename) {
+	const tunes = Object.fromEntries(names.map((n) => [n, plainTune(n)]));
+	downloadJSON(`${safeFilename(filename)}.tunes.json`, tunesFile(tunes));
+}
+
+async function importTunes() {
+	const text = await pickTextFile();
+	if (text == null) return;
+	let res;
+	try { res = parseTunesFile(text); } catch (e) { alert(e.message); return; }
+	const added = [];
+	for (const [n, t] of Object.entries(res.tunes)) {
+		let name = n;
+		if (official[n]) {
+			if (JSON.stringify(normalizeForCompare(official[n])) === JSON.stringify(normalizeForCompare(t))) continue; // unverändert
+			name = uniqueName(`${n} (eigene)`);
+		} else if (custom[n] && !confirm(`Es gibt schon einen eigenen Tune „${n}“. Überschreiben?\n(Abbrechen = als Kopie einlesen)`)) {
+			name = uniqueName(n);
+		}
+		custom[name] = t;
+		addToRepertoire(name);
+		added.push(name);
+	}
+	if (!added.length) { alert("Alle Tunes aus der Datei sind schon vorhanden."); return; }
+	saveRepertoire(rep);
+	persistCustom();
+	renderRepBar();
+	openTune(added[0]);
+	closeDrawers();
+	alert(`${added.length === 1 ? "1 Tune" : added.length + " Tunes"} eingelesen:\n${added.join("\n")}` +
+		(res.errors.length ? `\n\nNicht lesbar:\n${res.errors.join("\n")}` : ""));
+}
+function normalizeForCompare(t) { return Object.fromEntries(Object.entries(t.patterns).map(([k, p]) => [k, p.notes])); }
+
+// Menü „⋯“ für den aktuellen Tune
+function toggleTuneMenu(show) {
+	const menu = $("#tune-menu");
+	show ??= menu.hidden;
+	if (!show) { menu.hidden = true; return; }
+	const own = isCustom(tuneName);
+	const items = [
+		["Als Datei exportieren", () => exportTunes([tuneName], tuneLabel(tuneName))],
+		own ? ["Bearbeiten", () => editTune(tuneName)] : ["Als eigenen Tune bearbeiten (Kopie)", () => editTune(tuneName, { copy: true })],
+		own ? ["Kopie anlegen", () => editTune(tuneName, { copy: true })] : null,
+		own ? ["Löschen", () => deleteTune(tuneName), "danger"] : null
+	].filter(Boolean);
+	menu.innerHTML = "";
+	for (const [label, fn, cls] of items) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.textContent = label;
+		if (cls) b.className = cls;
+		b.onclick = () => { menu.hidden = true; fn(); };
+		menu.append(b);
+	}
+	menu.hidden = false;
+}
+
 // ---------- URL ----------
 function writeHash() {
 	if (!tuneName || !selected) return;
@@ -597,12 +790,17 @@ $("#btn-fav").onclick = () => {
 	$("#btn-fav").setAttribute("aria-pressed", String(favorites.has(tuneName)));
 	buildCats(); buildList();
 };
+$("#btn-more").onclick = (e) => { e.stopPropagation(); toggleTuneMenu(); };
+document.addEventListener("click", (e) => { if (!e.target.closest("#tune-menu")) $("#tune-menu").hidden = true; });
+$("#btn-new-tune").onclick = () => { closeDrawers(); editTune(null); };
+$("#btn-import").onclick = importTunes;
+$("#btn-export-own").onclick = () => exportTunes(Object.keys(custom), "eigene-tunes");
 $("#btn-follow").onclick = () => { userScrollAt = 0; $("#btn-follow").hidden = true; if (activeLine) follow(activeLine.el); };
 for (const ev of ["wheel", "touchmove"]) $("#sheet").addEventListener(ev, () => { if (engine.playing) userScrollAt = Date.now(); }, { passive: true });
 addEventListener("hashchange", () => { const h = parseHash(); if (h && data?.tunes[h.tune] && (h.tune !== tuneName || h.pattern !== selected?.patternName)) openTune(h.tune, h.pattern); });
 addEventListener("resize", () => { clearTimeout(rerender.t); rerender.t = setTimeout(rerender, 150); });
 addEventListener("keydown", (e) => {
-	if (e.target.matches("input, select, textarea")) return;
+	if (e.target.matches("input, select, textarea") || document.querySelector("dialog[open]")) return;
 	if (e.key === " ") { e.preventDefault(); togglePlay(); }
 	else if (e.key === "ArrowUp" || e.key === "+") { e.preventDefault(); setTempo(engine.bpm + 5); }
 	else if (e.key === "ArrowDown" || e.key === "-") { e.preventDefault(); setTempo(engine.bpm - 5); }

@@ -1,8 +1,9 @@
 // Offline-Unterstützung: App und Samples werden zwischengespeichert.
 // Die App-Dateien werden bei jedem Start im Hintergrund aktualisiert.
-const CACHE = "ror-uebungsplayer-v1";
+const CACHE = "ror-uebungsplayer-v2";
 const SHELL = [
 	"./", "index.html", "css/app.css", "js/app.js", "js/engine.js",
+	"js/library.js", "js/editor.js", "js/repertoire.js",
 	"manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png",
 	"data/tunes.json", "audio/index.json"
 ];

@@ -24,6 +24,10 @@
 		<button class="icon-btn" id="btn-fav" aria-label="Favorit" title="Als Favorit merken">
 			<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
 		</button>
+		<button class="icon-btn" id="btn-more" aria-label="Tune-Aktionen" title="Exportieren, bearbeiten …" aria-haspopup="menu">
+			<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></svg>
+		</button>
+		<div id="tune-menu" class="menu" role="menu" hidden></div>
 		<button class="icon-btn" id="btn-settings" aria-label="Einstellungen" title="Einstellungen">
 			<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
 		</button>
@@ -73,8 +77,14 @@
 			<input type="search" id="search" placeholder="Tune suchen …" autocomplete="off">
 			<button class="icon-btn" id="btn-close-drawer" aria-label="Schließen">✕</button>
 		</div>
+		<div id="rep-bar" class="rep-bar"></div>
 		<div id="cats" class="cats"></div>
 		<ul id="tune-list" class="tune-list"></ul>
+		<div class="drawer-actions">
+			<button type="button" class="btn" id="btn-new-tune">+ Neuer Tune</button>
+			<button type="button" class="btn" id="btn-import" title="Tune-Datei (.json) einlesen">Tunes einlesen</button>
+			<button type="button" class="btn" id="btn-export-own" hidden>Eigene exportieren</button>
+		</div>
 		<p class="drawer-foot" id="data-info"></p>
 	</aside>
 
@@ -130,6 +140,58 @@
 		</div>
 	</aside>
 	<div id="scrim" class="scrim" hidden></div>
+
+	<!-- Repertoire -->
+	<dialog id="rep-dialog" class="dialog">
+		<div class="dlg-head">
+			<h2>Repertoire</h2>
+			<button type="button" class="btn primary" id="rep-done">Fertig</button>
+		</div>
+		<div class="dlg-body rep-body">
+			<p class="hint">Wähle die Tunes und Breaks, die eure Gruppe spielt. Ein Haken beim Tune nimmt alle Patterns mit,
+			über <b>▸</b> kannst du einzelne Breaks wählen – auch bei „General Breaks“ &amp; Co.</p>
+			<label class="row">Name der Gruppe / des Repertoires
+				<input id="rep-name" maxlength="80" placeholder="z. B. Samba Berlin">
+			</label>
+			<label class="check"><input type="checkbox" id="rep-active"> Filter aktiv (nur Repertoire anzeigen)</label>
+			<div class="rep-tools">
+				<input type="search" id="rep-search" placeholder="Tune oder Break suchen …" autocomplete="off">
+				<button type="button" class="btn" id="rep-all">Alle</button>
+				<button type="button" class="btn" id="rep-none">Keine</button>
+			</div>
+			<p class="hint" id="rep-count"></p>
+			<ul id="rep-list" class="rep-list"></ul>
+		</div>
+		<div class="dlg-foot">
+			<button type="button" class="btn" id="rep-import">Datei einlesen</button>
+			<button type="button" class="btn" id="rep-export">Als Datei exportieren</button>
+		</div>
+	</dialog>
+
+	<!-- Tune-Editor -->
+	<dialog id="editor" class="dialog wide">
+		<div class="dlg-head">
+			<button type="button" class="btn" id="ed-cancel">Abbrechen</button>
+			<h2 id="ed-title">Tune bearbeiten</h2>
+			<button type="button" class="btn primary" id="ed-save">Speichern</button>
+		</div>
+		<div class="dlg-body">
+			<div class="ed-meta">
+				<label>Name <input id="ed-name" maxlength="80" placeholder="Name des Tunes"></label>
+				<label>Tempo <input id="ed-speed" type="number" min="40" max="180" placeholder="BPM"></label>
+			</div>
+			<details class="ed-desc"><summary>Beschreibung</summary>
+				<textarea id="ed-desc" rows="4" placeholder="Handzeichen, Hinweise … (Markdown: **fett**, - Listen)"></textarea>
+			</details>
+			<nav id="ed-patterns" class="pattern-bar ed-patterns" aria-label="Patterns"></nav>
+			<div id="ed-pattern" class="ed-pattern"></div>
+			<div class="ed-pens-wrap">
+				<span class="hint">Tippen setzt diesen Schlag, nochmal tippen löscht ihn:</span>
+				<div id="ed-pens" class="ed-pens"></div>
+			</div>
+			<div id="ed-grid" class="ed-grid"></div>
+		</div>
+	</dialog>
 
 	<script type="module" src="js/app.js"></script>
 </body>
