@@ -28,11 +28,13 @@ const INSTRUMENTS = ["ls", "ms", "hs", "re", "sn", "ta", "ag", "sh", "ot"];
 
 // ---- Ersatzmodule für die Imports von defaultTunes.ts ----------------------
 const stubs = {
-	config: `module.exports = { __esModule: true, default: { instrumentKeys: ${JSON.stringify(INSTRUMENTS)} } };`,
-	utils: `module.exports = { clone: (v) => v === undefined ? v : JSON.parse(JSON.stringify(v)) };`,
-	pattern: `module.exports = { normalizePattern: (p) => p };`,
-	tune: `module.exports = { normalizeTune: (t) => t };`,
-	empty: `module.exports = {};`
+	// Als echte ES-Module, weil der offizielle Player "type": "module" nutzt:
+	// esbuild ignoriert dann __esModule bei CommonJS-Ersatzmodulen.
+	config: `export default { instrumentKeys: ${JSON.stringify(INSTRUMENTS)} };`,
+	utils: `export const clone = (v) => v === undefined ? v : JSON.parse(JSON.stringify(v));`,
+	pattern: `export const normalizePattern = (p) => p;`,
+	tune: `export const normalizeTune = (t) => t;`,
+	empty: `export default {};`
 };
 
 const stubPlugin = {
