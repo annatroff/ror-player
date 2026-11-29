@@ -230,9 +230,13 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .row { display: block; margin: .5rem 0; }
 .row select { margin-top: .25rem; }
 .inline { display: flex; align-items: center; gap: .5rem; }
-.mixer { display: grid; grid-template-columns: auto 1fr auto; gap: .35rem .6rem; align-items: center; }
-.mixer .mute { border: 1.5px solid var(--line-strong); background: none; border-radius: 6px; width: 2.2rem; padding: .2rem 0; font-size: .8rem; }
+.mixer { display: grid; grid-template-columns: auto 1fr auto auto; gap: .35rem .5rem; align-items: center; }
+.mixer-row { display: contents; }
+.mixer .mute, .mixer .solo { border: 1.5px solid var(--line-strong); background: none; border-radius: 6px; width: 2.2rem; padding: .2rem 0; font-size: .8rem; }
 .mixer .mute[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.mixer .solo[aria-pressed="true"] { background: #f2b705; color: #1b1a17; border-color: #f2b705; }
+.mixer-row.silenced > span, .mixer-row.silenced > input { opacity: .4; }
+.mixer-reset { grid-column: 1 / -1; justify-self: start; padding-left: 0; }
 .about { font-size: .85rem; color: var(--muted); }
 
 /* ---------- Knöpfe, Menü ---------- */
