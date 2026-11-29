@@ -1,0 +1,69 @@
+name: Tunes aktualisieren & veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"   # jeden Montag früh
+  workflow_dispatch:       # manuell über den Tab "Actions"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Offiziellen RoR Player holen
+        uses: actions/checkout@v4
+        with:
+          repository: beatboxjs/ror-player
+          path: .ror-player
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tunes und Samples übernehmen
+        run: |
+          npm install --prefix tools --no-audit --no-fund
+          node tools/build-tunes.mjs .ror-player .
+
+      - name: Geänderte Tunes ins Repository speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data audio
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen an den Tunes."
+          else
+            git commit -m "Tunes aus dem RoR Player aktualisiert"
+            git push
+          fi
+
+      - name: Website zusammenstellen
+        run: |
+          mkdir _site
+          cp -r index.html css js data audio icons manifest.webmanifest sw.js _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

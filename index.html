@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>RoR Übungsplayer</title>
+	<meta name="description" content="Übungsplayer für die Tunes von Rhythms of Resistance – mit flüssiger Notenanzeige.">
+	<meta name="theme-color" content="#16161d">
+	<link rel="manifest" href="manifest.webmanifest">
+	<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+	<link rel="apple-touch-icon" href="icons/icon-192.png">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+	<header class="topbar">
+		<button class="icon-btn" id="btn-menu" aria-label="Tune-Liste öffnen" title="Tunes">
+			<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+		</button>
+		<div class="title-wrap">
+			<h1 id="tune-title">RoR Übungsplayer</h1>
+			<div id="tune-meta" class="meta"></div>
+		</div>
+		<button class="icon-btn" id="btn-fav" aria-label="Favorit" title="Als Favorit merken">
+			<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
+		</button>
+		<button class="icon-btn" id="btn-settings" aria-label="Einstellungen" title="Einstellungen">
+			<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+		</button>
+	</header>
+
+	<nav id="patterns" class="pattern-bar" aria-label="Patterns dieses Tunes"></nav>
+
+	<main id="sheet" class="sheet" tabindex="-1">
+		<div id="notation"></div>
+		<details id="info" class="info">
+			<summary>Über diesen Tune</summary>
+			<div id="info-body"></div>
+		</details>
+	</main>
+
+	<button id="btn-follow" class="follow-btn" hidden>↓ Wieder mitlaufen</button>
+
+	<footer class="transport">
+		<div class="status-row">
+			<div id="beat-dots" class="beat-dots" aria-hidden="true"></div>
+			<div id="status" class="status">Bereit</div>
+		</div>
+		<div class="controls">
+			<button id="btn-play" class="play-btn" aria-label="Abspielen">
+				<svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+				<svg class="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+			</button>
+			<div class="tempo">
+				<button class="step" id="tempo-down" aria-label="Langsamer">−</button>
+				<label class="tempo-slider">
+					<input type="range" id="tempo" min="40" max="180" step="1" value="100" aria-label="Tempo">
+					<span><output id="tempo-out">100</output> BPM</span>
+				</label>
+				<button class="step" id="tempo-up" aria-label="Schneller">+</button>
+			</div>
+			<div class="toggles">
+				<button class="toggle" id="t-countin" aria-pressed="false" title="Vor dem Start einen Takt einzählen">1-2-3-4</button>
+				<button class="toggle" id="t-metro" aria-pressed="false" title="Metronom-Klick auf jeden Schlag">Klick</button>
+				<button class="toggle" id="t-loop" aria-pressed="false" title="Auch Breaks endlos wiederholen">Loop</button>
+			</div>
+		</div>
+	</footer>
+
+	<!-- Tune-Liste -->
+	<aside id="drawer" class="drawer" aria-hidden="true">
+		<div class="drawer-head">
+			<input type="search" id="search" placeholder="Tune suchen …" autocomplete="off">
+			<button class="icon-btn" id="btn-close-drawer" aria-label="Schließen">✕</button>
+		</div>
+		<div id="cats" class="cats"></div>
+		<ul id="tune-list" class="tune-list"></ul>
+		<p class="drawer-foot" id="data-info"></p>
+	</aside>
+
+	<!-- Einstellungen -->
+	<aside id="settings" class="drawer right" aria-hidden="true">
+		<div class="drawer-head">
+			<h2>Einstellungen</h2>
+			<button class="icon-btn" id="btn-close-settings" aria-label="Schließen">✕</button>
+		</div>
+		<div class="settings-body">
+			<section>
+				<h3>Mein Instrument</h3>
+				<select id="my-instr"></select>
+				<label class="check"><input type="checkbox" id="s-mute-mine"> Mitspielen: mein Instrument stumm</label>
+				<label class="check"><input type="checkbox" id="s-only-mine"> Nur meine Zeile anzeigen</label>
+				<label class="check"><input type="checkbox" id="s-mine-top"> Meine Zeile nach oben</label>
+			</section>
+			<section>
+				<h3>Mixer</h3>
+				<div id="mixer" class="mixer"></div>
+				<label class="row">Gesamt
+					<input type="range" id="s-master" min="0" max="1.5" step="0.05" value="1">
+				</label>
+			</section>
+			<section>
+				<h3>Anzeige</h3>
+				<label class="row">Takte pro Zeile
+					<select id="s-bars">
+						<option value="auto">automatisch</option>
+						<option value="1">1</option>
+						<option value="2">2</option>
+						<option value="4">4</option>
+					</select>
+				</label>
+				<label class="row">Schriftgröße
+					<input type="range" id="s-zoom" min="0.8" max="1.8" step="0.05" value="1">
+				</label>
+				<label class="check"><input type="checkbox" id="s-follow" checked> Automatisch mitscrollen</label>
+				<label class="check"><input type="checkbox" id="s-flash"> Schlag-Blitz (ganzer Rand blinkt auf der Eins)</label>
+				<label class="row">Anzeige-Verzögerung <small>(z. B. für Bluetooth-Boxen)</small>
+					<span class="inline"><input type="range" id="s-offset" min="0" max="400" step="10" value="0"> <output id="s-offset-out">0</output> ms</span>
+				</label>
+			</section>
+			<section>
+				<h3>Bildschirm</h3>
+				<label class="check"><input type="checkbox" id="s-wake" checked> Bildschirm beim Abspielen anlassen</label>
+			</section>
+			<section class="about">
+				<p>Tunes, Noten und Samples stammen aus dem offiziellen
+				<a href="https://github.com/beatboxjs/ror-player" target="_blank" rel="noopener">RoR Player</a>
+				(AGPL-3.0) und werden automatisch aktualisiert.</p>
+			</section>
+		</div>
+	</aside>
+	<div id="scrim" class="scrim" hidden></div>
+
+	<script type="module" src="js/app.js"></script>
+</body>
+</html>
