@@ -33,7 +33,7 @@ const store = {
 };
 const settings = Object.assign({
 	myInstr: "", muteMine: false, onlyMine: false, mineTop: false,
-	bars: "auto", zoom: 1, follow: true, flash: false, offset: 0, wake: true,
+	bars: "auto", zoom: 1, follow: true, flash: false, offset: 0, wake: true, preview: true,
 	countIn: false, metronome: false, loopAll: false, master: 1,
 	vol: Object.fromEntries(INSTRUMENTS.map((i) => [i, 1])), mute: [], solo: []
 }, store.get("settings", {}));
@@ -251,6 +251,8 @@ function onChip(p) {
 	selected = p;
 	writeHash();
 	renderChips();
+	nextPreviewKey = null;
+	updateNextPreview(engine.position(settings.offset / 1000));
 }
 
 function playExampleSong() {
@@ -396,12 +398,20 @@ function renderSheet(p) {
 	head.innerHTML = `<h2>${esc(p.displayName)}${p.tuneName !== tuneName ? ` <small>(${esc(tuneLabel(p.tuneName))})</small>` : ""}</h2>`;
 	el.append(head);
 
+	const { frag, lines, L } = buildLines(p);
+	el.append(frag);
+	view = { p, L, lines };
+	nextPreviewKey = null; // Vorschau passend zum neuen Layout neu aufbauen
+}
+
+/** Baut die Notenzeilen eines Patterns. maxLines begrenzt die Zeilen (ohne Auftakt). */
+function buildLines(p, maxLines = Infinity) {
 	let rows = rowsFor(p);
 	if (!rows.length) rows = ["rest"]; // Stille-Breaks: leere Zeile zum Mitzählen
 	const L = lineStrokesFor(p);
 	const lines = [];
 	if (p.upbeat) lines.push({ start: 0, len: p.upbeat, upbeat: true });
-	for (let s = p.upbeat; s < p.total; s += L) lines.push({ start: s, len: Math.min(L, p.total - s) });
+	for (let s = p.upbeat; s < p.total && lines.length - (p.upbeat ? 1 : 0) < maxLines; s += L) lines.push({ start: s, len: Math.min(L, p.total - s) });
 
 	const frag = document.createDocumentFragment();
 	const barLen = p.time * 4;
@@ -442,8 +452,46 @@ function renderSheet(p) {
 		frag.append(div);
 		ln.el = div;
 	}
+	return { frag, lines, L };
+}
+
+// ---------- Vorschau: was kommt als Nächstes ----------
+let nextPreviewKey = null;
+
+/** Nächster Teil und ob der Wechsel unmittelbar bevorsteht (letzter Takt vor dem Wechsel). */
+function nextUp(pos) {
+	if (!engine.playing || !pos) return null;
+	const cur = pos.pattern;
+	if (pos.upcoming) return { p: pos.upcoming, soon: true };
+	const lastBar = (switchesAfterPass) => switchesAfterPass && pos.idx >= 0 && cur.total - pos.idx <= cur.time * 4;
+	if (cur.countIn) {
+		const p = engine.queue[0] || (song ? song[0] : engine.afterCountIn);
+		return p ? { p, soon: true } : null;
+	}
+	if (engine.queue[0]) return { p: engine.queue[0], soon: lastBar(true) };
+	const info = songInfo(pos);
+	if (info) return info.nextDiff ? { p: info.nextDiff, soon: lastBar(info.lastOfRun) } : null;
+	if (!cur.loop && !engine.loopAll && engine.home && engine.home.id !== cur.id) return { p: engine.home, soon: lastBar(true) };
+	return null;
+}
+
+function updateNextPreview(pos) {
+	const el = $("#next-preview");
+	const next = settings.preview ? nextUp(pos) : null;
+	if (!next) {
+		if (!el.hidden) { el.hidden = true; el.innerHTML = ""; nextPreviewKey = null; }
+		return;
+	}
+	el.classList.toggle("soon", next.soon);
+	if (nextPreviewKey === next.p.id) return;
+	nextPreviewKey = next.p.id;
+	const p = next.p;
+	el.innerHTML = `<div class="pattern-head"><h2><span class="np-label">Als Nächstes:</span> ${esc(p.displayName)}${p.tuneName !== tuneName ? ` <small>(${esc(tuneLabel(p.tuneName))})</small>` : ""}</h2></div>`;
+	const { frag, lines } = buildLines(p, 2);
 	el.append(frag);
-	view = { p, L, lines };
+	const shownStrokes = lines.reduce((a, l) => a + l.len, 0);
+	if (shownStrokes < p.total) el.insertAdjacentHTML("beforeend", `<p class="np-more">… und ${Math.ceil((p.total - shownStrokes) / (p.time * 4))} weitere Takte</p>`);
+	el.hidden = false;
 }
 
 function cellBorder(rel, p, i) {
@@ -473,6 +521,7 @@ function frame() {
 		setStatus(`Einzähler: ${pos.idx >= 0 ? n + 1 : "…"}`);
 		if (shown !== p) renderSheet(p);
 		updateSongBanner(pos);
+		updateNextPreview(pos);
 		return;
 	}
 	if (shown?.id !== p.id) {
@@ -483,6 +532,7 @@ function frame() {
 	}
 	if (pos.idx === lastIdx) return;
 	lastIdx = pos.idx;
+	updateNextPreview(pos);
 	if (pos.idx < 0) return;
 
 	const ln = lineFor(pos.idx);
@@ -568,6 +618,7 @@ engine.addEventListener("state", () => {
 		setStatus("Bereit");
 		song = null;
 		updateSongBanner(null);
+		updateNextPreview(null);
 		setDots(4, -1);
 		lastBeat = -1;
 		$("#btn-follow").hidden = true;
@@ -604,6 +655,7 @@ function buildSettings() {
 	bind("#s-bars", "bars", rerender);
 	bind("#s-zoom", "zoom", () => { applyZoom(); rerender(); });
 	bind("#s-follow", "follow");
+	bind("#s-preview", "preview", () => { nextPreviewKey = null; if (engine.playing) updateNextPreview(engine.position(settings.offset / 1000)); });
 	bind("#s-flash", "flash");
 	bind("#s-offset", "offset", () => { $("#s-offset-out").textContent = settings.offset; });
 	bind("#s-wake", "wake");
