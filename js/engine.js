@@ -148,9 +148,11 @@ export class Engine extends EventTarget {
 		this.home = home || (pattern.loop ? pattern : null);
 		const first = sequence ? sequence[0] : pattern;
 		const t0 = this.ctx.currentTime + 0.08;
-		this.cur = { pattern: countIn ? countInPattern(first.time) : first, idx: 0, nextTime: t0, iteration: 0 };
+		// seqPos: Position im Beispiel-Ablauf (null außerhalb eines Ablaufs)
+		const seqPos = sequence && !countIn ? 0 : null;
+		this.cur = { pattern: countIn ? countInPattern(first.time) : first, idx: 0, nextTime: t0, iteration: 0, seqPos };
 		if (countIn) this.afterCountIn = first;
-		this.segments = [{ pattern: this.cur.pattern, start: t0, startIdx: 0, dur: this.strokeDur(this.cur.pattern), iteration: 0 }];
+		this.segments = [{ pattern: this.cur.pattern, start: t0, startIdx: 0, dur: this.strokeDur(this.cur.pattern), iteration: 0, seqPos }];
 		this.playing = true;
 		this.stopAt = null;
 		this.worker.postMessage(25);
@@ -182,7 +184,7 @@ export class Engine extends EventTarget {
 		if (this.playing && this.cur) {
 			// neues Segment ab dem nächsten geplanten Schlag
 			this.segments.push({ pattern: this.cur.pattern, start: this.cur.nextTime, startIdx: this.cur.idx,
-				dur: this.strokeDur(this.cur.pattern), iteration: this.cur.iteration });
+				dur: this.strokeDur(this.cur.pattern), iteration: this.cur.iteration, seqPos: this.cur.seqPos });
 			this.prune();
 		}
 	}
@@ -205,12 +207,12 @@ export class Engine extends EventTarget {
 
 	nextPattern() {
 		const cur = this.cur.pattern;
-		if (cur.countIn) return { pattern: this.afterCountIn, iteration: 0 };
+		if (cur.countIn) return { pattern: this.afterCountIn, iteration: 0, seqPos: this.sequence ? 0 : null };
 		if (this.queue.length) return { pattern: this.queue.shift(), iteration: 0, changed: true };
 		if (this.sequence) {
 			this.sequence.pos++;
 			if (this.sequence.pos < this.sequence.items.length)
-				return { pattern: this.sequence.items[this.sequence.pos], iteration: 0, changed: true };
+				return { pattern: this.sequence.items[this.sequence.pos], iteration: 0, changed: true, seqPos: this.sequence.pos };
 			this.sequence = null;
 			return null;
 		}
@@ -251,11 +253,12 @@ export class Engine extends EventTarget {
 				const next = this.nextPattern();
 				if (!next) {
 					this.stopAt = this.cur.nextTime + 0.6;
-					this.segments.push({ pattern, start: this.cur.nextTime, startIdx: pattern.total, dur, iteration: this.cur.iteration, end: true });
+					this.segments.push({ pattern, start: this.cur.nextTime, startIdx: pattern.total, dur, iteration: this.cur.iteration, end: true, seqPos: this.cur.seqPos });
 					return;
 				}
-				this.cur = { pattern: next.pattern, idx: 0, nextTime: this.cur.nextTime, iteration: next.iteration };
-				this.segments.push({ pattern: next.pattern, start: this.cur.nextTime, startIdx: 0, dur: this.strokeDur(next.pattern), iteration: next.iteration });
+				const seqPos = next.seqPos ?? null;
+				this.cur = { pattern: next.pattern, idx: 0, nextTime: this.cur.nextTime, iteration: next.iteration, seqPos };
+				this.segments.push({ pattern: next.pattern, start: this.cur.nextTime, startIdx: 0, dur: this.strokeDur(next.pattern), iteration: next.iteration, seqPos });
 				this.prune();
 				if (next.changed) setTimeout(() => this.emit("state"), 0);
 			}
@@ -273,10 +276,11 @@ export class Engine extends EventTarget {
 		const t = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0) - offsetSec;
 		let seg = this.segments[0];
 		for (const s of this.segments) { if (s.start <= t) seg = s; else break; }
-		if (t < seg.start) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, waiting: true };
-		if (seg.end) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, ended: true };
+		const seqPos = seg.seqPos ?? null;
+		if (t < seg.start) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, waiting: true, seqPos };
+		if (seg.end) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, ended: true, seqPos };
 		const idx = Math.min(seg.pattern.total - 1, seg.startIdx + Math.floor((t - seg.start) / seg.dur));
-		return { pattern: seg.pattern, idx, iteration: seg.iteration };
+		return { pattern: seg.pattern, idx, iteration: seg.iteration, seqPos };
 	}
 
 	emit(type) { this.dispatchEvent(new Event(type)); }

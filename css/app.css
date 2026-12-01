@@ -161,6 +161,26 @@ a { color: var(--accent); }
 	box-shadow: 0 4px 16px rgba(0,0,0,.25);
 }
 
+/* ---------- Beispiel-Ablauf: was kommt als Nächstes ---------- */
+.song-banner {
+	position: relative; overflow: hidden; flex: none;
+	display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem 1rem;
+	padding: .45rem .9rem; background: var(--panel); border-top: 1px solid var(--line);
+	font-size: .95rem;
+}
+.song-banner[hidden] { display: none; }
+.song-banner .sb-bar { position: absolute; left: 0; top: 0; height: 3px; background: var(--accent); transition: width .2s linear; }
+.song-banner .sb-step { color: var(--muted); font-variant-numeric: tabular-nums; }
+.song-banner .sb-next { transition: color .15s; }
+.song-banner small { color: var(--muted); }
+.song-banner .sb-count {
+	display: inline-block; min-width: 2.6rem; text-align: center; margin-left: .3rem;
+	background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 .5rem;
+	font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.song-banner.soon { background: var(--active-line); }
+.song-banner.soon .sb-next { color: var(--accent); font-size: 1.1em; }
+
 /* ---------- Transportleiste ---------- */
 .transport {
 	background: var(--panel); border-top: 1px solid var(--line);

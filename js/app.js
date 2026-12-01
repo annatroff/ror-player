@@ -58,6 +58,7 @@ let official = {};         // Tunes aus tunes.json
 let custom = loadCustomTunes(); // eigene Tunes (localStorage)
 let rep = loadRepertoire();     // Repertoire-Filter
 let showAllPatterns = false;    // Repertoire-Filter für diesen Tune kurz aufheben
+let song = null;                // laufender Beispiel-Ablauf: Liste der Patterns
 
 // ---------- Daten laden ----------
 async function load() {
@@ -201,7 +202,7 @@ function renderChips() {
 	bar.innerHTML = "";
 	const pos = engine.playing ? engine.position(settings.offset / 1000) : null;
 	const playingId = pos?.pattern?.id;
-	const queuedId = engine.queue[0]?.id;
+	const queuedId = engine.queue[0]?.id ?? songInfo(pos)?.nextDiff?.id;
 	let hidden = 0;
 	for (const pName of Object.keys(tune.patterns)) {
 		const p = getPattern(tuneName, pName);
@@ -238,6 +239,7 @@ function renderChips() {
 function onChip(p) {
 	if (!engine.playing) { selectPattern(p.patternName); return; }
 	const pos = engine.position(settings.offset / 1000);
+	if (song) { song = null; updateSongBanner(null); } // eigene Auswahl beendet den Beispiel-Ablauf
 	if (engine.queue[0]?.id === p.id) {
 		// zweimal getippt: sofort wechseln
 		engine.start(p, { home: p.loop ? p : engine.home });
@@ -260,7 +262,58 @@ function playExampleSong() {
 	}).filter(Boolean);
 	if (!items.length) return;
 	selected = items[0];
+	song = items;
 	engine.start(items[0], { sequence: items, countIn: settings.countIn });
+}
+
+/**
+ * Wo steht der Beispiel-Ablauf gerade? Liefert u. a. das aktuelle Teil,
+ * wie oft es noch wiederholt wird und das nächste *andere* Teil.
+ */
+function songInfo(pos) {
+	if (!song || !pos) return null;
+	if (pos.pattern.countIn) return { countIn: true, nextDiff: song[0], total: song.length };
+	const i = pos.seqPos;
+	if (i == null || !song[i]) return null;
+	const id = song[i].id;
+	let s = i, e = i;
+	while (s > 0 && song[s - 1].id === id) s--;
+	while (e < song.length - 1 && song[e + 1].id === id) e++;
+	return {
+		index: i, total: song.length, current: song[i],
+		rep: i - s + 1, reps: e - s + 1,        // z. B. Tune 2/4
+		lastOfRun: i === e,
+		nextDiff: song[e + 1] || null            // null = Ende
+	};
+}
+
+function partLabel(p) {
+	return esc(p.displayName) + (p.tuneName !== tuneName ? ` <small>(${esc(tuneLabel(p.tuneName))})</small>` : "");
+}
+
+function updateSongBanner(pos) {
+	const el = $("#song-banner");
+	const info = songInfo(pos);
+	if (!info) { if (!el.hidden) el.hidden = true; return; }
+	let now, progress, beatsLeft = Infinity;
+	if (info.countIn) {
+		now = "Einzähler";
+		progress = 0;
+		beatsLeft = pos.idx >= 0 ? 4 - pos.idx : 4;
+	} else {
+		const p = pos.pattern;
+		now = `<b>${partLabel(p)}</b>${info.reps > 1 ? ` ${info.rep}/${info.reps}` : ""}`;
+		progress = (info.index + (pos.idx >= 0 ? pos.idx / p.total : 0)) / info.total;
+		if (info.lastOfRun && pos.idx >= 0) beatsLeft = Math.ceil((p.total - pos.idx) / p.time);
+	}
+	const soon = beatsLeft <= 4;
+	const next = info.nextDiff ? `<b>${partLabel(info.nextDiff)}</b>` : "<b>Ende</b>";
+	const html = `<div class="sb-bar" style="width:${(progress * 100).toFixed(1)}%"></div>
+		<span class="sb-now"><span class="sb-step">${info.countIn ? "" : `Teil ${info.index + 1}/${info.total} · `}</span>Jetzt: ${now}</span>
+		<span class="sb-next">Als Nächstes: ${next}${soon ? ` <span class="sb-count">in ${beatsLeft}</span>` : ""}</span>`;
+	if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+	el.classList.toggle("soon", soon);
+	el.hidden = false;
 }
 
 function updateMeta() {
@@ -419,6 +472,7 @@ function frame() {
 		setDots(4, pos.idx >= 0 ? n : -1);
 		setStatus(`Einzähler: ${pos.idx >= 0 ? n + 1 : "…"}`);
 		if (shown !== p) renderSheet(p);
+		updateSongBanner(pos);
 		return;
 	}
 	if (shown?.id !== p.id) {
@@ -454,8 +508,9 @@ function frame() {
 		const bar = beat >= 0 ? Math.floor(beat / 4) + 1 : 0;
 		const next = engine.queue[0];
 		setStatus((bar ? `Takt ${bar}/${bars} · Schlag ${(beat % 4) + 1}` : "Auftakt") +
-			(p.loop || engine.loopAll ? ` · ${pos.iteration + 1}. Durchlauf` : "") +
+			((p.loop || engine.loopAll) && !song ? ` · ${pos.iteration + 1}. Durchlauf` : "") +
 			(next ? ` · danach: ${next.displayName}` : ""));
+		updateSongBanner(pos);
 	}
 }
 
@@ -478,6 +533,7 @@ function setStatus(t) { const s = $("#status"); if (s.textContent !== t) s.textC
 async function togglePlay() {
 	if (engine.playing) { engine.stop(); return; }
 	if (!selected) return;
+	song = null;
 	applyMixer();
 	engine.metronome = settings.metronome;
 	engine.loopAll = settings.loopAll;
@@ -510,6 +566,8 @@ engine.addEventListener("state", () => {
 	$("#btn-play").setAttribute("aria-label", engine.playing ? "Stopp" : "Abspielen");
 	if (!engine.playing) {
 		setStatus("Bereit");
+		song = null;
+		updateSongBanner(null);
 		setDots(4, -1);
 		lastBeat = -1;
 		$("#btn-follow").hidden = true;
