@@ -151,6 +151,17 @@ a { color: var(--accent); }
 .line.active .playhead { display: block; }
 
 .empty { color: var(--muted); text-align: center; padding: 3rem 1rem; }
+
+/* Vorschau auf den nächsten Teil: blass, kurz vor dem Wechsel kräftiger */
+.next-preview {
+	max-width: 1400px; margin: 1.2rem auto 0; padding-top: .6rem;
+	border-top: 2px dashed var(--line-strong);
+	opacity: .38; transition: opacity .25s; pointer-events: none;
+}
+.next-preview[hidden] { display: none; }
+.next-preview.soon { opacity: .75; }
+.next-preview .np-label { color: var(--accent); font-weight: 600; }
+.next-preview .np-more { color: var(--muted); font-size: .85rem; margin: -.2rem 0 0 .3rem; }
 .info { max-width: 1400px; margin: 1rem auto 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .9rem; }
 .info summary { cursor: pointer; font-weight: 600; }
 .info p { margin: .6rem 0; }

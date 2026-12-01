@@ -277,10 +277,13 @@ export class Engine extends EventTarget {
 		let seg = this.segments[0];
 		for (const s of this.segments) { if (s.start <= t) seg = s; else break; }
 		const seqPos = seg.seqPos ?? null;
-		if (t < seg.start) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, waiting: true, seqPos };
-		if (seg.end) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, ended: true, seqPos };
+		// schon fest eingeplanter, aber noch nicht hörbarer nächster Teil
+		const after = this.segments.slice(this.segments.indexOf(seg) + 1);
+		const upcoming = after.find((s) => !s.end && s.pattern !== seg.pattern)?.pattern || null;
+		if (t < seg.start) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, waiting: true, seqPos, upcoming };
+		if (seg.end) return { pattern: seg.pattern, idx: -1, iteration: seg.iteration, ended: true, seqPos, upcoming };
 		const idx = Math.min(seg.pattern.total - 1, seg.startIdx + Math.floor((t - seg.start) / seg.dur));
-		return { pattern: seg.pattern, idx, iteration: seg.iteration, seqPos };
+		return { pattern: seg.pattern, idx, iteration: seg.iteration, seqPos, upcoming };
 	}
 
 	emit(type) { this.dispatchEvent(new Event(type)); }

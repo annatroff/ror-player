@@ -37,6 +37,7 @@
 
 	<main id="sheet" class="sheet" tabindex="-1">
 		<div id="notation"></div>
+		<div id="next-preview" class="next-preview" aria-hidden="true" hidden></div>
 		<details id="info" class="info">
 			<summary>Über diesen Tune</summary>
 			<div id="info-body"></div>
@@ -125,6 +126,7 @@
 					<input type="range" id="s-zoom" min="0.8" max="1.8" step="0.05" value="1">
 				</label>
 				<label class="check"><input type="checkbox" id="s-follow" checked> Automatisch mitscrollen</label>
+				<label class="check"><input type="checkbox" id="s-preview" checked> Nächsten Teil darunter als Vorschau zeigen</label>
 				<label class="check"><input type="checkbox" id="s-flash"> Schlag-Blitz (ganzer Rand blinkt auf der Eins)</label>
 				<label class="row">Anzeige-Verzögerung <small>(z. B. für Bluetooth-Boxen)</small>
 					<span class="inline"><input type="range" id="s-offset" min="0" max="400" step="10" value="0"> <output id="s-offset-out">0</output> ms</span>
